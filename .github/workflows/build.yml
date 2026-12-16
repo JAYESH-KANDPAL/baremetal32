@@ -1,0 +1,32 @@
+name: build-kernel
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain, ISO tools, and QEMU
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            gcc-multilib \
+            binutils \
+            grub-pc-bin \
+            xorriso \
+            mtools \
+            qemu-system-x86
+      - name: Run host-side unit tests (ASan + UBSan)
+        run: make test
+      - name: Build 32-bit freestanding kernel
+        run: make
+      - name: Validate ELF and Multiboot v1 header
+        run: make check
+      - name: Build bootable GRUB ISO
+        run: make iso
+      - name: Run headless QEMU serial boot test
+        run: make boot-test

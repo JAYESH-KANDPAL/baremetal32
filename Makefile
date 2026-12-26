@@ -38,8 +38,10 @@ $(BUILD)/kernel.elf: $(OBJECTS) linker.ld
 test: | $(BUILD)
 	$(HOST_CC) $(HOST_CFLAGS) tests/test_fmt.c src/fmt.c -o $(BUILD)/test_fmt
 	$(HOST_CC) $(HOST_CFLAGS) tests/test_pmm.c src/pmm.c src/string.c -o $(BUILD)/test_pmm
+	$(HOST_CC) $(HOST_CFLAGS) tests/test_heap.c src/heap.c src/string.c -o $(BUILD)/test_heap
 	./$(BUILD)/test_fmt
 	./$(BUILD)/test_pmm
+	./$(BUILD)/test_heap
 
 check: $(BUILD)/kernel.elf
 	grub-file --is-x86-multiboot $(BUILD)/kernel.elf

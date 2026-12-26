@@ -20,6 +20,10 @@ start:
     cli                         /* Do not accept interrupts before setup. */
     cld                         /* String instructions move forward. */
 
+    /* Preserve Multiboot magic (%eax) and info pointer (%ebx) across BSS clear. */
+    mov %eax, %edx
+    mov %ebx, %esi
+
     /* Clear BSS ourselves; the stack is reserved inside BSS. */
     mov $__bss_start, %edi
     mov $__bss_end, %ecx
@@ -31,6 +35,9 @@ start:
     /* Establish a 16-byte-aligned stack before entering C. */
     mov $stack_top, %esp
     and $-16, %esp
+    sub $8, %esp                /* Maintain 16-byte stack alignment after 2 pushes. */
+    push %esi                   /* arg2: const struct multiboot_info * */
+    push %edx                   /* arg1: uint32_t magic */
     xor %ebp, %ebp
     call kmain
 

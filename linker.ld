@@ -6,6 +6,7 @@ SECTIONS
 {
     /* Traditional physical load address for this educational kernel. */
     . = 0x00100000;
+    __kernel_start = .;
 
     /* The Multiboot v1 header must be near the start of the image. */
     .multiboot ALIGN(4) :
@@ -37,6 +38,9 @@ SECTIONS
         . = ALIGN(16);
         __bss_end = .;
     }
+
+    . = ALIGN(4K);
+    __kernel_end = .;
 
     /* Keep the image's loadable layout clear of accidental orphan sections. */
     /DISCARD/ :

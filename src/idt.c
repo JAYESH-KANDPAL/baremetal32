@@ -10,6 +10,7 @@
 #define PIC2_COMMAND 0xA0u
 #define PIC2_DATA    0xA1u
 #define PIC_EOI      0x20u
+#define PIC_READ_ISR 0x0Bu
 
 struct idt_entry {
     uint16_t base_low;
@@ -54,6 +55,12 @@ static const char *const exception_names[32] = {
     "Reserved", "Reserved", "Reserved", "Reserved",
     "Hypervisor Injection", "VMM Communication", "Security Exception", "Reserved"
 };
+
+static uint8_t pic_read_isr(uint16_t cmd_port)
+{
+    outb(cmd_port, PIC_READ_ISR);
+    return inb(cmd_port);
+}
 
 static void idt_set_gate(uint8_t num, uint32_t base, uint16_t selector, uint8_t flags)
 {
@@ -136,7 +143,17 @@ void isr_dispatch(const struct registers *regs)
     uint32_t vec = regs->int_no;
 
     if (vec >= IDT_VECTOR_IRQ_BASE && vec < IDT_VECTOR_IRQ_BASE + 16u) {
-        if (vec >= IDT_VECTOR_IRQ_BASE + 8u)
+        uint32_t irq = vec - IDT_VECTOR_IRQ_BASE;
+
+        /* Filter spurious IRQ7/IRQ15 by checking the 8259 In-Service Register. */
+        if (irq == 7u && (pic_read_isr(PIC1_COMMAND) & 0x80u) == 0u)
+            return;
+        if (irq == 15u && (pic_read_isr(PIC2_COMMAND) & 0x80u) == 0u) {
+            outb(PIC1_COMMAND, PIC_EOI);
+            return;
+        }
+
+        if (irq >= 8u)
             outb(PIC2_COMMAND, PIC_EOI);
         outb(PIC1_COMMAND, PIC_EOI);
     }

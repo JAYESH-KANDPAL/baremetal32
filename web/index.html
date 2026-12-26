@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BareMetal32 — Live 32-bit x86 Kernel</title>
+  <style>
+    :root {
+      --bg: #0b0e14;
+      --panel: #111620;
+      --panel-alt: #0d121a;
+      --border: #232c3b;
+      --text: #e6edf3;
+      --muted: #8b949e;
+      --accent: #38bdf8;
+      --ok: #3fb950;
+      --warn: #d29922;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-alt);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.05rem;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-family: var(--mono);
+      color: var(--muted);
+      padding: 3px 10px;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--panel);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+
+    .status.ready .status-dot { background: var(--ok); }
+    .status.ready { color: #c9f2cf; border-color: rgba(63, 185, 80, 0.35); }
+
+    nav {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    nav a, button {
+      font-family: var(--sans);
+      font-size: 0.82rem;
+      color: var(--text);
+      text-decoration: none;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 6px 12px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+
+    nav a:hover, button:hover {
+      border-color: var(--accent);
+      background: #161d2b;
+    }
+
+    main {
+      flex: 1;
+      width: 100%;
+      max-width: 1360px;
+      margin: 0 auto;
+      padding: 20px 24px 28px;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 360px;
+      gap: 18px;
+      align-items: start;
+    }
+
+    @media (max-width: 1020px) {
+      main { grid-template-columns: 1fr; }
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-alt);
+      font-size: 0.8rem;
+      font-family: var(--mono);
+      color: var(--muted);
+    }
+
+    .card-header strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+    }
+
+    .toolbar button {
+      padding: 4px 10px;
+      font-size: 0.76rem;
+    }
+
+    .screen-wrap {
+      background: #000;
+      padding: 14px;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 390px;
+      overflow-x: auto;
+      outline: none;
+    }
+
+    .screen-wrap:focus-within, .screen-wrap.focused {
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+    }
+
+    #screen_container {
+      cursor: text;
+    }
+
+    #screen_container > div {
+      white-space: pre;
+      font-family: var(--mono);
+      font-size: 14px;
+      line-height: 1.15;
+    }
+
+    #screen_container canvas {
+      display: none;
+      max-width: 100%;
+      height: auto;
+    }
+
+    .commands {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel-alt);
+    }
+
+    .commands span {
+      font-size: 0.76rem;
+      font-family: var(--mono);
+      color: var(--muted);
+      margin-right: 4px;
+    }
+
+    .cmd-btn {
+      font-family: var(--mono);
+      font-size: 0.75rem;
+      padding: 4px 9px;
+      color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+      border-color: rgba(56, 189, 248, 0.25);
+    }
+
+    .cmd-btn:hover {
+      background: rgba(56, 189, 248, 0.16);
+      border-color: var(--accent);
+    }
+
+    #serial_log {
+      margin: 0;
+      padding: 12px 14px;
+      font-family: var(--mono);
+      font-size: 0.76rem;
+      line-height: 1.45;
+      color: #b7c2d0;
+      background: #080b10;
+      height: 356px;
+      overflow-y: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .info-list {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 6px 12px;
+      font-size: 0.78rem;
+    }
+
+    .info-list dt {
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+
+    .info-list dd {
+      margin: 0;
+      color: var(--text);
+      font-family: var(--mono);
+    }
+
+    .hint {
+      padding: 10px 14px;
+      border-top: 1px solid var(--border);
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    footer {
+      text-align: center;
+      padding: 14px 20px;
+      font-size: 0.78rem;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+    }
+
+    footer a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>BareMetal32 Live Kernel Lab</h1>
+      <span id="status" class="status"><span class="status-dot"></span><span id="status_text">Booting x86 Wasm VM…</span></span>
+    </div>
+    <nav>
+      <a href="./baremetal32.iso" download>Download ISO</a>
+      <a href="https://github.com/JAYESH-KANDPAL/baremetal32/blob/main/docs/ARCHITECTURE.md" target="_blank" rel="noopener">Architecture</a>
+      <a href="https://github.com/JAYESH-KANDPAL/baremetal32" target="_blank" rel="noopener">GitHub Repo</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="card">
+      <div class="card-header">
+        <strong>VGA Text Console · 80×25 (0xB8000)</strong>
+        <div class="toolbar">
+          <button type="button" id="btn_focus">Focus Keyboard</button>
+          <button type="button" id="btn_reboot">Reboot</button>
+        </div>
+      </div>
+      <div class="screen-wrap" id="screen_wrap" tabindex="0">
+        <div id="screen_container">
+          <div></div>
+          <canvas></canvas>
+        </div>
+      </div>
+      <div class="commands">
+        <span>Quick run:</span>
+        <button type="button" class="cmd-btn" data-cmd="help">help</button>
+        <button type="button" class="cmd-btn" data-cmd="mem">mem</button>
+        <button type="button" class="cmd-btn" data-cmd="cpu">cpu</button>
+        <button type="button" class="cmd-btn" data-cmd="paging">paging</button>
+        <button type="button" class="cmd-btn" data-cmd="uptime">uptime</button>
+        <button type="button" class="cmd-btn" data-cmd="heaptest">heaptest</button>
+        <button type="button" class="cmd-btn" data-cmd="hexdump 0x100000 64">hexdump</button>
+        <button type="button" class="cmd-btn" data-cmd="clear">clear</button>
+      </div>
+      <div class="hint">
+        Click anywhere inside the console to type directly into <code>baremetal32&gt;</code>, or use the quick-run buttons above.
+        This is the exact Multiboot v1 GRUB ISO built and verified in GitHub Actions CI, executing live in your browser via WebAssembly (<code>v86</code>).
+      </div>
+    </section>
+
+    <aside class="card">
+      <div class="card-header">
+        <strong>COM1 Serial Stream · 0x3F8</strong>
+        <div class="toolbar">
+          <button type="button" id="btn_clear_serial">Clear</button>
+        </div>
+      </div>
+      <pre id="serial_log">[host] Initializing v86 WebAssembly emulator...
+</pre>
+      <dl class="info-list">
+        <dt>Arch</dt><dd>i386 (32-bit protected mode)</dd>
+        <dt>Boot</dt><dd>GRUB Multiboot v1</dd>
+        <dt>Memory</dt><dd>64 MiB RAM · 16 MiB paged</dd>
+        <dt>Heap</dt><dd>256 KiB coalescing allocator</dd>
+        <dt>Timer</dt><dd>8254 PIT @ 100 Hz (IRQ0)</dd>
+        <dt>Input</dt><dd>PS/2 Kbd (IRQ1) + COM1</dd>
+      </dl>
+    </aside>
+  </main>
+
+  <footer>
+    Built by <a href="https://github.com/JAYESH-KANDPAL" target="_blank" rel="noopener">Jayesh Kandpal</a> ·
+    Powered by <a href="https://github.com/copy/v86" target="_blank" rel="noopener">v86</a> in WebAssembly ·
+    Verified on every push with ASan/UBSan &amp; headless QEMU.
+  </footer>
+
+  <script src="https://cdn.jsdelivr.net/npm/v86@latest/build/libv86.js"></script>
+  <script>
+    (function () {
+      const V86_CDN = "https://cdn.jsdelivr.net/npm/v86@latest/build";
+      const BIOS_CDN = "https://cdn.jsdelivr.net/gh/copy/v86@master/bios";
+
+      const statusEl = document.getElementById("status");
+      const statusText = document.getElementById("status_text");
+      const serialLog = document.getElementById("serial_log");
+      const screenWrap = document.getElementById("screen_wrap");
+
+      let emulator = null;
+      let bootOkSeen = false;
+      let serialBuffer = "";
+
+      function setStatus(text, ready) {
+        statusText.textContent = text;
+        if (ready) {
+          statusEl.classList.add("ready");
+        } else {
+          statusEl.classList.remove("ready");
+        }
+      }
+
+      function appendSerial(ch) {
+        if (ch === "\r") return;
+        serialBuffer += ch;
+        if (serialBuffer.length > 24000) {
+          serialBuffer = serialBuffer.slice(serialBuffer.length - 18000);
+        }
+        serialLog.textContent = serialBuffer;
+        serialLog.scrollTop = serialLog.scrollHeight;
+
+        if (!bootOkSeen && serialBuffer.indexOf("[BOOT_OK]") !== -1) {
+          bootOkSeen = true;
+          setStatus("Running · self-tests passed", true);
+        }
+      }
+
+      function startEmulator() {
+        bootOkSeen = false;
+        serialBuffer = "[host] Loading ./baremetal32.iso into v86...\n";
+        serialLog.textContent = serialBuffer;
+        setStatus("Booting x86 Wasm VM…", false);
+
+        if (emulator) {
+          try { emulator.destroy(); } catch (_) {}
+        }
+
+        emulator = new V86({
+          wasm_path: V86_CDN + "/v86.wasm",
+          memory_size: 64 * 1024 * 1024,
+          vga_memory_size: 2 * 1024 * 1024,
+          screen_container: document.getElementById("screen_container"),
+          bios: { url: BIOS_CDN + "/seabios.bin" },
+          vga_bios: { url: BIOS_CDN + "/vgabios.bin" },
+          cdrom: { url: "./baremetal32.iso" },
+          autostart: true,
+        });
+
+        emulator.add_listener("serial0-output-byte", function (byte) {
+          appendSerial(String.fromCharCode(byte));
+        });
+
+        emulator.add_listener("emulator-ready", function () {
+          setStatus("VM ready · loading GRUB…", false);
+        });
+      }
+
+      function sendCommand(cmd) {
+        if (!emulator) return;
+        emulator.keyboard_send_text(cmd + "\n");
+        screenWrap.focus();
+      }
+
+      document.getElementById("btn_reboot").addEventListener("click", function () {
+        if (emulator) {
+          bootOkSeen = false;
+          serialBuffer += "\n[host] Rebooting VM...\n";
+          serialLog.textContent = serialBuffer;
+          setStatus("Rebooting…", false);
+          emulator.restart();
+        } else {
+          startEmulator();
+        }
+      });
+
+      document.getElementById("btn_focus").addEventListener("click", function () {
+        screenWrap.focus();
+      });
+
+      document.getElementById("btn_clear_serial").addEventListener("click", function () {
+        serialBuffer = "";
+        serialLog.textContent = "";
+      });
+
+      document.querySelectorAll(".cmd-btn").forEach(function (btn) {
+        btn.addEventListener("click", function () {
+          sendCommand(btn.getAttribute("data-cmd"));
+        });
+      });
+
+      screenWrap.addEventListener("click", function () {
+        screenWrap.focus();
+      });
+
+      window.addEventListener("load", startEmulator);
+    })();
+  </script>
+</body>
+</html>

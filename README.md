@@ -1,13 +1,9 @@
 # BareMetal32
 
 [![Build and Boot Test](https://github.com/JAYESH-KANDPAL/baremetal32/actions/workflows/build.yml/badge.svg)](https://github.com/JAYESH-KANDPAL/baremetal32/actions/workflows/build.yml)
-[![Live Browser Demo](https://img.shields.io/badge/Live%20Demo-Boot%20in%20Browser-0ea5e9)](https://jayesh-kandpal.github.io/baremetal32/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
 BareMetal32 is a freestanding 32-bit x86 (i386) kernel written in strict C11 (`-Wall -Wextra -Werror`) and GNU assembly. It boots via GRUB Multiboot v1, configures protected-mode segmentation, interrupts, paging, a physical page-frame allocator, and a coalescing kernel heap, then drops into an interactive shell over both VGA text mode and COM1 serial.
-
-**Try it live in your browser (WebAssembly x86 emulator, no install required):**
-**[https://jayesh-kandpal.github.io/baremetal32/](https://jayesh-kandpal.github.io/baremetal32/)**
 
 ## Engineering Highlights
 
@@ -29,7 +25,6 @@ BareMetal32 is a freestanding 32-bit x86 (i386) kernel written in strict C11 (`-
   - Host-side unit tests for `fmt`, `pmm`, and `heap` compiled under `-fsanitize=address,undefined` (`make test`)
   - Multiboot v1 & ELF32 header validation (`make check`)
   - Headless QEMU serial boot test asserting `[BOOT_OK]` (`make boot-test`)
-  - Automatic GitHub Pages deployment of the live `v86` WebAssembly demo
 
 ## Boot Flow
 
@@ -67,14 +62,13 @@ make run        # Launch interactive QEMU window with serial stdio
 
 ```text
 .
-├── .github/workflows/build.yml   # CI: unit tests, build, QEMU boot test, Pages deploy
+├── .github/workflows/build.yml   # CI: unit tests, build, and headless QEMU boot test
 ├── docs/ARCHITECTURE.md          # Design rationale, memory map, and trade-offs
 ├── grub/grub.cfg                 # GRUB Multiboot v1 menu entry
 ├── include/                      # Public subsystem headers
 ├── scripts/boot_test.sh          # Headless QEMU serial assertion script
 ├── src/                          # Freestanding C11 + GNU assembly kernel sources
 ├── tests/                        # Host-side ASan/UBSan tests (fmt, pmm, heap)
-├── web/index.html                # Live v86 WebAssembly browser emulator
 ├── linker.ld                     # ELF32 layout exporting kernel bounds
 └── Makefile
 ```
@@ -90,7 +84,6 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for memory layout, design trade
 - [x] 32-bit paging (`CR3`/`CR0.PG`) & `#PF` error decoder
 - [x] Coalescing kernel heap (`kmalloc`/`kfree`)
 - [x] CPUID detection, PIT timer, PS/2 keyboard, and interactive shell
-- [x] Live interactive browser demo via `v86` on GitHub Pages
 - [ ] Higher-half kernel mapping & demand-paged virtual memory manager
 - [ ] Preemptive multitasking & round-robin scheduler
 - [ ] Ring-3 user mode & ELF loader

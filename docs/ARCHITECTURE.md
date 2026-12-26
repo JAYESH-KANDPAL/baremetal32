@@ -25,8 +25,7 @@ This document summarizes the key engineering decisions, memory layout, and hardw
 - **Paging**: 4 KiB-aligned page directory and 4 page tables identity-mapping `0x00000000..0x01000000` (16 MiB). Enables `CR0.PG`, installs a `#PF` (vector 14) handler that decodes `CR2` and error code flags, and provides `paging_virt_to_phys()`.
 - **Kernel Heap**: Hardware-independent first-fit coalescing allocator initialized over a verified contiguous run of PMM frames (256 KiB default). Every block header carries a state magic (`KHEA`/`KFRE`), enforces 16-byte payload alignment, rejects invalid pointers and double-frees, and coalesces forward and backward on free.
 
-## 5. Verification Strategy & Live Demo
+## 5. Verification Strategy
 
 - **Host Unit Tests**: Hardware-independent modules (`src/fmt.c`, `src/pmm.c`, `src/heap.c`, `src/string.c`) are compiled natively and tested under AddressSanitizer and UndefinedBehaviorSanitizer (`make test`).
 - **End-to-End Boot Test**: CI builds `build/baremetal32.iso`, boots it headlessly in `qemu-system-i386`, and asserts `[BOOT_OK] BareMetal32 self-tests passed` over COM1.
-- **Live Browser Demo**: On pushes to `main`, GitHub Actions packages `web/index.html` and the freshly built `baremetal32.iso` and deploys them to GitHub Pages running in `v86` (x86-to-WebAssembly).

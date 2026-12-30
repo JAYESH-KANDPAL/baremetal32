@@ -10,7 +10,7 @@ ASFLAGS := -m32 -ffreestanding -fno-pie
 LDFLAGS := -m elf_i386 -T linker.ld -nostdlib -z max-page-size=0x1000
 
 HOST_CFLAGS := -std=gnu11 -O2 -Wall -Wextra -Werror \
-               -fsanitize=address,undefined -Iinclude
+               -fno-builtin -fsanitize=address,undefined -Iinclude
 
 BUILD   := build
 C_SRCS  := $(wildcard src/*.c)

@@ -3,9 +3,27 @@
 #include <stdint.h>
 #include <stdio.h>
 
+#if defined(__linux__) && defined(__x86_64__)
+#include <sys/mman.h>
+#endif
+
 int main(void)
 {
-    struct multiboot_mmap_entry mmap[2];
+    struct multiboot_mmap_entry *mmap_entries;
+#if defined(__linux__) && defined(__x86_64__)
+    /* Multiboot v1 stores mmap_addr as uint32_t; map below 4 GiB on 64-bit hosts. */
+    mmap_entries = (struct multiboot_mmap_entry *)mmap(
+        NULL,
+        sizeof(struct multiboot_mmap_entry) * 2u,
+        PROT_READ | PROT_WRITE,
+        MAP_PRIVATE | MAP_ANONYMOUS | MAP_32BIT,
+        -1,
+        0);
+    assert(mmap_entries != MAP_FAILED);
+#else
+    struct multiboot_mmap_entry mmap_stack[2];
+    mmap_entries = mmap_stack;
+#endif
     struct multiboot_info mbi;
     struct pmm_stats stats;
     uint32_t kernel_start = 0x00100000u;
@@ -14,21 +32,21 @@ int main(void)
     uint32_t f2;
 
     /* Region 0: low memory 0..640 KiB */
-    mmap[0].size = sizeof(struct multiboot_mmap_entry) - sizeof(uint32_t);
-    mmap[0].addr = 0x00000000u;
-    mmap[0].len  = 0x000A0000u;
-    mmap[0].type = MULTIBOOT_MEMORY_AVAILABLE;
+    mmap_entries[0].size = sizeof(struct multiboot_mmap_entry) - sizeof(uint32_t);
+    mmap_entries[0].addr = 0x00000000u;
+    mmap_entries[0].len  = 0x000A0000u;
+    mmap_entries[0].type = MULTIBOOT_MEMORY_AVAILABLE;
 
     /* Region 1: 1 MiB..16 MiB (15 MiB available) */
-    mmap[1].size = sizeof(struct multiboot_mmap_entry) - sizeof(uint32_t);
-    mmap[1].addr = 0x00100000u;
-    mmap[1].len  = 0x00F00000u;
-    mmap[1].type = MULTIBOOT_MEMORY_AVAILABLE;
+    mmap_entries[1].size = sizeof(struct multiboot_mmap_entry) - sizeof(uint32_t);
+    mmap_entries[1].addr = 0x00100000u;
+    mmap_entries[1].len  = 0x00F00000u;
+    mmap_entries[1].type = MULTIBOOT_MEMORY_AVAILABLE;
 
     mbi = (struct multiboot_info){0};
     mbi.flags = MULTIBOOT_INFO_MEM_MAP;
-    mbi.mmap_addr = (uint32_t)(uintptr_t)mmap;
-    mbi.mmap_length = (uint32_t)sizeof(mmap);
+    mbi.mmap_addr = (uint32_t)(uintptr_t)mmap_entries;
+    mbi.mmap_length = (uint32_t)(sizeof(struct multiboot_mmap_entry) * 2u);
 
     pmm_init(&mbi, kernel_start, kernel_end);
     pmm_get_stats(&stats);
@@ -57,6 +75,10 @@ int main(void)
 
     pmm_get_stats(&stats);
     assert(stats.used_frames + stats.free_frames == stats.total_frames);
+
+#if defined(__linux__) && defined(__x86_64__)
+    munmap(mmap_entries, sizeof(struct multiboot_mmap_entry) * 2u);
+#endif
 
     puts("test_pmm: all assertions passed");
     return 0;

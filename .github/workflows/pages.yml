@@ -3,9 +3,6 @@ name: Deploy Live Demo to GitHub Pages
 on:
   push:
     branches: [main]
-    paths:
-      - 'web/**'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
@@ -18,7 +15,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  build-and-deploy:
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -26,12 +23,34 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+
+      - name: Install toolchain and ISO tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            gcc-multilib \
+            binutils \
+            grub-pc-bin \
+            xorriso \
+            mtools
+
+      - name: Build bootable baremetal32.iso
+        run: |
+          make iso
+          mkdir -p _site
+          cp -r web/* _site/
+          cp build/baremetal32.iso _site/baremetal32.iso
+          ls -lh _site/
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
-      - name: Upload web artifact
+
+      - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: _site
+
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
